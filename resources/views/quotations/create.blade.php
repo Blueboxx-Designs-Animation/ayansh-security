@@ -1,5 +1,15 @@
 <x-app-layout>
     @section('title', 'Quotations - Create')
+    <style>
+        .no-spinner::-webkit-inner-spin-button, 
+        .no-spinner::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        .no-spinner {
+            -moz-appearance: textfield;
+        }
+    </style>
     <div class="py-12">
         <div class="max-w-5xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
@@ -16,13 +26,27 @@
 
                     <form action="{{ route('quotations.store') }}" method="POST" id="quotation-form" class="space-y-6">
                         @csrf
+                        @php
+                            $availableRoles = [
+                                'gunman' => 'Gun man',
+                                'sup' => 'Security Supervisor',
+                                'guard' => 'Security Guard',
+                                'lady' => 'Lady Guard',
+                                'bouncer' => 'Bouncer'
+                            ];
+                        @endphp
 
-                        <!-- Top Row: Ref No, Date, Category -->
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <!-- Top Row: Ref No, Date -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
                                 <x-input-label for="q_no" :value="__('Ref No.')" />
+                                @php
+                                    $currentYear = date('Y');
+                                    $nextSeq = \App\Models\Quotation::whereYear('date', $currentYear)->max('sequence_number') ?? 0;
+                                    $nextSeq++;
+                                @endphp
                                 <x-text-input id="q_no" type="text" class="mt-1 block w-full bg-gray-100"
-                                    value="AISS/{{ date('Y') }}/{{ str_pad((\App\Models\Quotation::max('id') ?? 0) + 1, 4, '0', STR_PAD_LEFT) }}"
+                                    value="AISS/{{ $currentYear }}/{{ str_pad($nextSeq, 4, '0', STR_PAD_LEFT) }}"
                                     readonly />
                             </div>
 
@@ -31,15 +55,47 @@
                                 <x-text-input id="date" name="date" type="date" class="mt-1 block w-full"
                                     :value="old('date', $quotation->date)" required />
                             </div>
+                        </div>
+
+                        <!-- Category & Type Row -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <x-input-label :value="__('Quotation Category')" />
+                                <div class="flex items-center gap-6 mt-2 bg-gray-50 p-4 rounded-lg border border-gray-200">
+                                    <label class="flex items-center gap-2 cursor-pointer group">
+                                        <input type="radio" name="category" value="company" id="category_company"
+                                            class="text-indigo-600 focus:ring-indigo-500 border-gray-300"
+                                            {{ old('category', 'company') === 'company' ? 'checked' : '' }}>
+                                        <span class="text-sm font-bold text-gray-700 group-hover:text-indigo-600 uppercase tracking-wide">
+                                            <svg class="w-4 h-4 inline-block mr-1 -mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
+                                            </svg>
+                                            Company
+                                        </span>
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer group">
+                                        <input type="radio" name="category" value="local" id="category_local"
+                                            class="text-emerald-600 focus:ring-emerald-500 border-gray-300"
+                                            {{ old('category') === 'local' ? 'checked' : '' }}>
+                                        <span class="text-sm font-bold text-gray-700 group-hover:text-emerald-600 uppercase tracking-wide">
+                                            <svg class="w-4 h-4 inline-block mr-1 -mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                            </svg>
+                                            Local
+                                        </span>
+                                    </label>
+                                </div>
+                            </div>
 
                             <div>
-                                <x-input-label for="type" :value="__('Quotation Category')" />
+                                <x-input-label for="type" :value="__('Quotation Type')" />
                                 <select id="type" name="type"
                                     class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm"
                                     required>
-                                    <option value="commercial_b">Non-Compliance (Standard Table)</option>
-                                    <option value="commercial_a">Compliance (Wage Breakdown Grid)</option>
-                                    <option value="residencia">Residencia Lumpsum</option>
+                                    <option value="commercial_b" data-categories="company,local">Non-Compliance (Standard Table)</option>
+                                    <option value="commercial_a" data-categories="company">Compliance (Wage Breakdown Grid)</option>
+                                    
                                 </select>
                             </div>
                         </div>
@@ -47,14 +103,59 @@
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
                                 <x-input-label for="client_name" :value="__('Select Client')" />
-                                <select id="client_name" name="client_name"
-                                    class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm"
-                                    required>
-                                    <option value="" disabled selected>Select Client</option>
-                                    @foreach($clients as $client)
-                                        <option value="{{ $client->name }}">{{ $client->name }}</option>
-                                    @endforeach
-                                </select>
+                                <div class="flex items-center gap-2 mt-1">
+                                    <div x-data="{
+                                            open: false,
+                                            search: '',
+                                            selected: '',
+                                            options: [
+                                                @foreach($clients as $client)
+                                                '{{ addslashes($client->name) }}',
+                                                @endforeach
+                                            ],
+                                            get filteredOptions() {
+                                                if (this.search === '') {
+                                                    return this.options;
+                                                }
+                                                return this.options.filter(i => i.toLowerCase().includes(this.search.toLowerCase()));
+                                            }
+                                        }" 
+                                        @client-added.window="if(!options.includes($event.detail)) options.push($event.detail); selected = $event.detail;"
+                                        class="relative w-full">
+                                        
+                                        <input type="hidden" name="client_name" id="client_name" x-model="selected" required>
+                                        
+                                        <div @click="open = true; $nextTick(() => $refs.searchInput.focus())" @click.away="open = false" 
+                                             class="block w-full border border-gray-300 focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 rounded-md shadow-sm bg-white cursor-text px-3 py-2 flex justify-between items-center h-[42px]">
+                                            <input type="text" x-model="search" x-show="open" 
+                                                   class="border-0 p-0 w-full focus:ring-0 text-sm" 
+                                                   placeholder="Search client..." x-ref="searchInput">
+                                            <span x-show="!open" x-text="selected === '' ? 'Select Client' : selected" class="text-gray-700 text-sm truncate w-full" :class="{'text-gray-400': selected === ''}"></span>
+                                            
+                                            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                                        </div>
+
+                                        <div x-show="open" x-transition 
+                                             class="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-auto" style="display: none;">
+                                            <template x-for="option in filteredOptions" :key="option">
+                                                <div @click="selected = option; open = false; search = ''" 
+                                                     class="px-4 py-2 text-sm cursor-pointer hover:bg-indigo-50 hover:text-indigo-600"
+                                                     :class="{'bg-indigo-50 text-indigo-600 font-semibold': selected === option}">
+                                                    <span x-text="option"></span>
+                                                </div>
+                                            </template>
+                                            <div x-show="filteredOptions.length === 0" class="px-4 py-2 text-sm text-gray-500 italic">No clients found</div>
+                                        </div>
+                                    </div>
+                                    <button type="button" onclick="openClientModal()"
+                                        class="flex-shrink-0 p-2.5 bg-indigo-600 text-white rounded-md hover:bg-slate-900 transition-all shadow-sm"
+                                        title="Add New Client">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                                        </svg>
+                                    </button>
+                                </div>
                             </div>
 
                             <div id="standard-hours-label">
@@ -64,8 +165,38 @@
                             </div>
                         </div>
 
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <x-input-label for="contact_person" :value="__('Contact Person')" />
+                                <x-text-input id="contact_person" name="contact_person" type="text"
+                                    class="mt-1 block w-full" :value="old('contact_person', $quotation->contact_person)"
+                                    placeholder="Mr. Name" />
+                            </div>
+
+                            <div>
+                                <x-input-label for="contact_phone" :value="__('Contact Number')" />
+                                <x-text-input id="contact_phone" name="contact_phone" type="text"
+                                    class="mt-1 block w-full" :value="old('contact_phone', $quotation->contact_phone)"
+                                    placeholder="+91-XXXXX-XXXXX" />
+                            </div>
+                        </div>
+
                         <!-- 1. Standard Items Table (Non-Compliance) -->
                         <div id="standard-items" class="border-t pt-6">
+                            <div class="mb-6">
+                                <x-input-label :value="__('Quick Select Roles (Adds to Table)')" />
+                                <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mt-2 bg-white border border-gray-200 p-4 rounded-md shadow-sm">
+                                    @foreach($availableRoles as $key => $label)
+                                        <label class="flex items-center space-x-2 cursor-pointer group">
+                                            <input type="checkbox" data-role="{{ $key }}"
+                                                class="nc-role-checkbox rounded border-gray-300 text-amber-600 focus:ring-amber-500"
+                                                onchange="toggleNonComplianceRole(this)">
+                                            <span class="text-sm font-medium text-gray-700 group-hover:text-amber-600">{{ $label }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </div>
+
                             <div class="flex justify-between items-center mb-4">
                                 <h3 class="text-lg font-semibold text-gray-700">Services/Items Table</h3>
                                 <button type="button" onclick="addItem()"
@@ -96,7 +227,7 @@
                                     Quotation Features</span>
                             </div>
 
-                            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 bg-blue-50/50 p-4 rounded-lg">
+                            <div class="grid grid-cols-1 md:grid-cols-5 gap-4 bg-blue-50/50 p-4 rounded-lg">
                                 <div class="col-span-1 md:col-span-2">
                                     <x-input-label for="wage_period" :value="__('Wage Period (Dynamic)')" />
                                     <x-text-input name="items[wage_period]" type="text" class="mt-1 block w-full"
@@ -107,15 +238,13 @@
                                     <x-text-input name="items[wage_zone]" type="text" class="mt-1 block w-full"
                                         :value="old('items.wage_zone', 'ZONE-II (ESIC:-12 HRS)')" />
                                 </div>
-                                <div class="col-span-1 md:col-span-2">
-                                    <x-input-label for="contact_person" :value="__('Contact Person')" />
-                                    <x-text-input name="items[contact_person]" type="text" class="mt-1 block w-full"
-                                        placeholder="Mr. Name" />
-                                </div>
-                                <div class="col-span-1 md:col-span-2">
-                                    <x-input-label for="contact_number" :value="__('Contact Number')" />
-                                    <x-text-input name="items[contact_number]" type="text" class="mt-1 block w-full"
-                                        placeholder="+91-XXXXX-XXXXX" />
+                                <div class="col-span-1">
+                                    <x-input-label for="working_days" :value="__('Working Days')" />
+                                    <select name="items[working_days]" id="working_days" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm" onchange="recalculateAll()">
+                                        <option value="26">26 Days</option>
+                                        <option value="30">30 Days</option>
+                                        <option value="30.42">30.42 Days</option>
+                                    </select>
                                 </div>
                             </div>
 
@@ -125,13 +254,6 @@
                                 <div
                                     class="grid grid-cols-2 md:grid-cols-5 gap-4 mt-2 bg-white border border-gray-200 p-4 rounded-md">
                                     @php
-                                        $availableRoles = [
-                                            'gunman' => 'Gun man',
-                                            'sup' => 'Security Supervisor',
-                                            'guard' => 'Security Guard',
-                                            'lady' => 'Lady Guard',
-                                            'bouncer' => 'Bouncer'
-                                        ];
                                         $defaultSelected = ['sup', 'guard', 'lady'];
                                     @endphp
                                     @foreach($availableRoles as $key => $label)
@@ -158,7 +280,8 @@
                                             @foreach($availableRoles as $rKey => $rLabel)
                                                 <th
                                                     class="p-2 border border-blue-200 role-col role-{{ $rKey }} {{ !in_array($rKey, $defaultSelected) ? 'hidden' : '' }}">
-                                                    {{ $rLabel }}<br>(12H 30/31D)</th>
+                                                    {{ $rLabel }}<br>(12H 30/31D)
+                                                </th>
                                             @endforeach
                                         </tr>
                                     </thead>
@@ -181,18 +304,19 @@
                                                 "TRAINING COST",
                                                 "SUB TOTAL ( C)",
                                                 "GRAND TOTAL(A+B+C)",
-                                                "SERVICE CHARGES @ 8 % OF SUB TOTAL \"A\"",
+                                                "SERVICE CHARGES @ <input type='number' name='items[service_charge_pct]' value='8' step='0.01' oninput='recalculateAll()' onwheel='this.blur()' class='w-10 p-0 border-0 bg-transparent focus:ring-0 text-xs font-bold text-indigo-700 underline underline-offset-2 no-spinner' style='width: 35px;'> % OF SUB TOTAL \"A\"",
                                                 "GROSS TOTAL",
                                                 "RATE PER DAY"
                                             ];
-                                            $totalIndices = [5, 6, 7, 8, 9, 10, 14, 15, 16, 17, 18]; // Rows to be readonly/auto-calculated
+                                            $totalIndices = [5, 10, 14, 15, 16, 17]; // Subtotal and Grand total indices (Readonly)
                                         @endphp
                                         @foreach($rowLabels as $i => $label)
                                             <tr
-                                                class="{{ in_array($i + 1, [6, 11, 15, 16, 18, 19]) ? 'bg-indigo-50/50 font-bold' : '' }} group hover:bg-white transition-colors">
+                                                class="{{ in_array($i + 1, [6, 11, 15, 16, 17, 18, 19, 20]) ? 'bg-indigo-50/50 font-bold' : '' }} group hover:bg-white transition-colors">
                                                 <td class="p-1 border border-gray-200 text-center text-xs text-gray-500">
-                                                    {{ $i + 1 }}</td>
-                                                <td class="p-2 border border-gray-200 text-xs text-gray-800">{{ $label }}
+                                                    {{ $i + 1 }}
+                                                </td>
+                                                <td class="p-2 border border-gray-200 text-xs text-gray-800">{!! $label !!}
                                                 </td>
                                                 @foreach(['gunman', 'sup', 'guard', 'lady', 'bouncer'] as $rKey)
                                                     <td
@@ -237,18 +361,13 @@ ix) Stick & Touch will also be provided to our Guards.</textarea>
 
                         <!-- General Fields -->
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 border-t pt-6">
-                            <div>
-                                <x-input-label for="total_amount" :value="__('Final Grand Total (₹)')" />
-                                <x-text-input id="total_amount" name="total_amount" type="number" step="1"
-                                    class="mt-1 block w-full" placeholder="0" />
-                            </div>
                         </div>
 
                         <div id="standard-terms-box" class="border-t pt-6">
                             <x-input-label for="terms_and_conditions" :value="__('Global Terms & Conditions')" />
                             <textarea id="terms_and_conditions" name="terms_and_conditions"
-                                class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm text-sm"
-                                rows="8">{{ $quotation->terms_and_conditions }}</textarea>
+                                class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm text-sm font-sans"
+                                rows="12">{{ $quotation->terms_and_conditions ?? old('terms_and_conditions') }}</textarea>
                         </div>
 
                         <div class="flex items-center justify-end">
@@ -260,114 +379,383 @@ ix) Stick & Touch will also be provided to our Guards.</textarea>
         </div>
     </div>
 
+    <!-- Quick Add Client Modal -->
+    <div id="quick-client-modal"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div
+            class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-300">
+            <div class="bg-indigo-600 p-6 flex justify-between items-center text-white">
+                <h3 class="text-lg font-black uppercase tracking-widest">New Site Client</h3>
+                <button type="button" onclick="closeClientModal()"
+                    class="text-white/80 hover:text-white transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
+                        </path>
+                    </svg>
+                </button>
+            </div>
+            <form id="quick-client-form" class="p-6 space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Company / Entity Name</label>
+                        <input type="text" id="new_client_name" class="w-full border-slate-200 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 font-bold" placeholder="e.g. Reliance Group" required>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">GST No</label>
+                        <input type="text" id="new_client_gst_no" class="w-full border-slate-200 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 font-bold" placeholder="Optional">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Email Address</label>
+                        <input type="email" id="new_client_email" class="w-full border-slate-200 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 font-bold" placeholder="Optional">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Primary Phone</label>
+                        <input type="text" id="new_client_phone" class="w-full border-slate-200 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 font-bold" placeholder="+91">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Bill Period (Calendar)</label>
+                    <input type="date" id="new_client_bill_period" class="w-full border-slate-200 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 font-bold">
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Full Site Address</label>
+                    <textarea id="new_client_address" class="w-full border-slate-200 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 font-bold" rows="3" placeholder="Street, Area, City..."></textarea>
+                </div>
+
+                <div class="pt-2">
+                    <button type="button" id="save-client-btn" onclick="saveQuickClient()"
+                        class="w-full bg-slate-900 text-white rounded-xl py-4 font-black uppercase tracking-widest text-xs hover:bg-indigo-600 transition-all shadow-lg active:scale-[0.98]">
+                        Save Client
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     @push('scripts')
-        <script>
-            // Category Toggles
-            document.getElementById('type').addEventListener('change', function () {
-                const isCompliance = this.value === 'commercial_a';
-                document.getElementById('compliance-grid').classList.toggle('hidden', !isCompliance);
-                document.getElementById('standard-items').classList.toggle('hidden', isCompliance);
-                document.getElementById('standard-hours-label').classList.toggle('hidden', isCompliance);
-                document.getElementById('standard-terms-box').classList.toggle('hidden', isCompliance);
-            });
-
-            // Wage Column Visibility
-            function toggleWageColumns() {
-                const checkboxes = document.querySelectorAll('.role-checkbox');
-                checkboxes.forEach(cb => {
-                    const roleKey = cb.value;
-                    const columns = document.querySelectorAll(`.role-${roleKey}`);
-                    columns.forEach(col => { col.classList.toggle('hidden', !cb.checked); });
-                });
-                updateMainTotal();
-            }
-
-            // Auto-Calculation Logic (COMPLIANCE ONLY)
-            function calculateWageRow(role) {
-                const getVal = (idx) => parseFloat(document.querySelector(`input[data-index="${idx}"][data-role="${role}"]`).value) || 0;
-                const setVal = (idx, val) => {
-                    const input = document.querySelector(`input[data-index="${idx}"][data-role="${role}"]`);
-                    input.value = val.toFixed(2);
-                };
-
-                // Auto-fill Row 1 (8 HR) from Row 0 (PER DAY)
-                const row0Value = document.querySelector(`input[data-index="0"][data-role="${role}"]`).value;
-                const row1Input = document.querySelector(`input[data-index="1"][data-role="${role}"]`);
-                if (row0Value) {
-                    row1Input.value = row0Value;
+            <script>
+                function openClientModal() {
+                    document.getElementById('quick-client-modal').classList.remove('hidden');
+                    document.getElementById('quick-client-modal').classList.add('flex');
                 }
 
-                // 1. Calculate SUB TOTAL A (Rows 0, 2, 3, 4 - Exclude Row 1)
-                let subA = getVal(0) + getVal(2) + getVal(3) + getVal(4);
-                setVal(5, subA);
+                function closeClientModal() {
+                    document.getElementById('quick-client-modal').classList.add('hidden');
+                    document.getElementById('quick-client-modal').classList.remove('flex');
+                }
 
-                // 2. Calculate Deductions & Sub B
-                let minWage = getVal(1); // Row 1: Min Wage for 8 Hrs
-                let pf = (minWage * 26) * 0.13;
-                let esic = subA * 0.0325;
-                let bonus = (minWage * 26) * 0.0833;
-                let leavy = (minWage * 26) * 0.05;
+                async function saveQuickClient() {
+                    const name = document.getElementById('new_client_name').value;
+                    const address = document.getElementById('new_client_address').value;
+                    const phone = document.getElementById('new_client_phone').value;
+                    const email = document.getElementById('new_client_email').value;
+                    const gst_no = document.getElementById('new_client_gst_no').value;
+                    const bill_period = document.getElementById('new_client_bill_period').value;
+                    const btn = document.getElementById('save-client-btn');
 
-                setVal(6, pf);
-                setVal(7, esic);
-                setVal(8, bonus);
-                setVal(9, leavy);
+                    if (!name) { alert('Client name is required'); return; }
 
-                let subB = pf + esic + bonus + leavy;
-                setVal(10, subB);
+                    btn.disabled = true;
+                    btn.innerHTML = 'Saving...';
 
-                // 3. Sub Total C (Uniform, Acc, Training)
-                let subC = getVal(11) + getVal(12) + getVal(13);
-                setVal(14, subC);
+                    try {
+                        const response = await fetch("{{ route('clients.store-ajax') }}", {
+                            method: 'POST',
+                            headers: {
+                                'Header': 'application/json',
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': "{{ csrf_token() }}",
+                                'Accept': 'application/json'
+                            },
+                            body: JSON.stringify({ name, address, phone, email, gst_no, bill_period })
+                        });
 
-                // 4. Grand Totals
-                let grandTotal = subA + subB + subC;
-                setVal(15, grandTotal);
+                        const data = await response.json();
 
-                let serviceCharge = subA * 0.08;
-                setVal(16, serviceCharge);
+                        if (data.success) {
+                            const select = document.getElementById('client_name');
+                            if (select && select.tagName === 'SELECT') {
+                                const option = new Option(data.name, data.name);
+                                select.add(option);
+                                select.value = data.name;
+                            } else {
+                                window.dispatchEvent(new CustomEvent('client-added', { detail: data.name }));
+                            }
+                            closeClientModal();
+                            document.getElementById('quick-client-form').reset();
+                        } else {
+                            // Collect validation errors
+                            let errorMsg = 'Error saving client: ';
+                            if (data.errors) {
+                                errorMsg += Object.values(data.errors).flat().join(', ');
+                            } else {
+                                errorMsg += data.message || 'Unknown error';
+                            }
+                            alert(errorMsg);
+                        }
+                    } catch (err) {
+                        console.error(err);
+                        alert('Network error - check console for details');
+                    } finally {
+                        btn.disabled = false;
+                        btn.innerHTML = 'Save Client';
+                    }
+                }
 
-                let grossTotal = grandTotal + serviceCharge;
-                setVal(17, grossTotal);
+                const stdNotes = `1) Weekly one night visit and 2 day visit by our supervisors.
+        2) We provide guards with complete uniform along with Torch and Stick.
+        3) Payment should be made on or before 5th of the succeeding month.
+        4) GST will be Extra.
+        5) Any other taxes are in client scope.
+        6) We do not accept any deductions in the total bill amount on account of penalty or charges. Kindly pay the full bill amount.
+        7) 1-month Prior notice is necessary before changing our agency.
+        8) Please read our company terms and conditions carefully.
+        9) Age limit 35 years to 50 years`;
 
-                // 5. Rate Per Day (Client Formula: Wage / 16.45)
-                let ratePerDay = getVal(0) / 16.45;
-                setVal(18, ratePerDay);
+                const compNotes = `I) Applicable GST under RCM (Reverse charges mechanism).
+        II) Payment within 10 days from the date of submission of invoice/Billing.
+        III) Bonus reimbust annually subject to feasibility.`;
 
-                // Update main Total Amount field if this is the primary role (e.g. guard or sup if checked)
-                updateMainTotal();
-            }
+                // Category Filtering for Type Options
+                function filterTypeOptions() {
+                    const category = document.querySelector('input[name="category"]:checked').value;
+                    const typeSelect = document.getElementById('type');
+                    const options = typeSelect.querySelectorAll('option');
+                    let firstVisible = null;
+                    let currentSelectedStillVisible = false;
 
-            function updateMainTotal() {
-                let runningSum = 0;
-                const roles = ['gunman', 'sup', 'guard', 'lady', 'bouncer'];
-                roles.forEach(role => {
-                    const checkbox = document.querySelector(`.role-checkbox[value="${role}"]`);
-                    if (checkbox && checkbox.checked) {
-                        const gross = parseFloat(document.querySelector(`input[data-index="17"][data-role="${role}"]`).value) || 0;
-                        runningSum += gross;
+                    options.forEach(opt => {
+                        const allowedCats = opt.getAttribute('data-categories') ? opt.getAttribute('data-categories').split(',') : [];
+                        if (allowedCats.includes(category)) {
+                            opt.style.display = 'block';
+                            opt.disabled = false;
+                            if (!firstVisible) firstVisible = opt;
+                            if (opt.value === typeSelect.value) currentSelectedStillVisible = true;
+                        } else {
+                            opt.style.display = 'none';
+                            opt.disabled = true;
+                        }
+                    });
+
+                    // If current selection is hidden, switch to first visible
+                    if (!currentSelectedStillVisible && firstVisible) {
+                        typeSelect.value = firstVisible.value;
+                        typeSelect.dispatchEvent(new Event('change'));
+                    }
+                }
+
+                document.querySelectorAll('input[name="category"]').forEach(radio => {
+                    radio.addEventListener('change', filterTypeOptions);
+                });
+
+                // Initial filter run
+                document.addEventListener('DOMContentLoaded', filterTypeOptions);
+
+                // Category Toggles
+                document.getElementById('type').addEventListener('change', function () {
+                    const isCompliance = this.value === 'commercial_a';
+                    document.getElementById('compliance-grid').classList.toggle('hidden', !isCompliance);
+                    document.getElementById('standard-items').classList.toggle('hidden', isCompliance);
+                    document.getElementById('standard-hours-label').classList.toggle('hidden', isCompliance);
+                    document.getElementById('standard-terms-box').classList.toggle('hidden', isCompliance);
+
+                    // Switch default text if not manually edited
+                    if (isCompliance) {
+                        const ct = document.getElementById('terms_compliance');
+                        if (!ct.dataset.edited) ct.value = compNotes;
+                    } else {
+                        const st = document.getElementById('terms_and_conditions');
+                        if (!st.dataset.edited) st.value = stdNotes;
                     }
                 });
-                document.getElementById('total_amount').value = Math.round(runningSum);
-            }
 
-            // Standard Table logic
-            let itemCount = 0;
-            function addItem(desc = '', rate = '', remark = '') {
-                itemCount++;
-                const tbody = document.getElementById('items-body');
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td class="py-3 px-1 text-sm font-medium text-gray-500 item-sr">${itemCount}</td>
-                    <td class="py-3 px-1"><input type="text" name="items[${itemCount}][description]" value="${desc}" class="w-full text-sm border-gray-300 rounded" required></td>
-                    <td class="py-3 px-1"><input type="text" name="items[${itemCount}][rate]" value="${rate}" class="w-full text-sm border-gray-300 rounded"></td>
-                    <td class="py-3 px-1"><input type="text" name="items[${itemCount}][remark]" value="${remark}" class="w-full text-sm border-gray-300 rounded"></td>
-                    <td class="py-3 px-1 text-right"><button type="button" onclick="this.closest('tr').remove();" class="text-red-400 hover:text-red-600">&times;</button></td>
-                `;
-                tbody.appendChild(tr);
-            }
+                // Mark as edited so we don't overwrite user changes
+                document.getElementById('terms_and_conditions').addEventListener('input', function () { this.dataset.edited = true; });
+                document.getElementById('terms_compliance').addEventListener('input', function () { this.dataset.edited = true; });
 
-            window.onload = () => { if (document.getElementById('type').value !== 'commercial_a') { addItem('SECURITY GUARD (CIVIL)', '13000', 'LOCAL GUARD'); } };
-        </script>
+                // Wage Column Visibility
+                function toggleWageColumns() {
+                    const checkboxes = document.querySelectorAll('.role-checkbox');
+                    checkboxes.forEach(cb => {
+                        const roleKey = cb.value;
+                        const columns = document.querySelectorAll(`.role-${roleKey}`);
+                        columns.forEach(col => { col.classList.toggle('hidden', !cb.checked); });
+                    });
+                    updateMainTotal();
+                }
+
+                // Auto-Calculation Logic (COMPLIANCE ONLY)
+                function calculateWageRow(role) {
+                    const activeInput = document.activeElement;
+                    const activeIdx = (activeInput && activeInput.hasAttribute('data-index')) ? parseInt(activeInput.dataset.index) : null;
+                    const drivers = [0, 1, 2, 3, 4, 11, 12, 13];
+                    const isDriverChange = activeIdx === null || drivers.includes(activeIdx);
+
+                    const getVal = (idx) => parseFloat(document.querySelector(`input[data-index="${idx}"][data-role="${role}"]`).value) || 0;
+                    const setVal = (idx, val) => {
+                        const input = document.querySelector(`input[data-index="${idx}"][data-role="${role}"]`);
+                        if (!input) return;
+
+                        const isSubtotal = [5, 10, 14, 15, 16, 17].includes(idx);
+                        
+                        // Rule: Subtotals always update. Intermediates only update if a driver field was changed.
+                        // Also never overwrite the field currently being changed by the user.
+                        if (isSubtotal || (isDriverChange && input !== activeInput)) {
+                            input.value = val.toFixed(2);
+                        }
+                    };
+
+                    // Auto-fill Row 1 (Monthly) from Row 0 (PER DAY)
+                    const row0Input = document.querySelector(`input[data-index="0"][data-role="${role}"]`);
+                    const row0Value = parseFloat(row0Input.value) || 0;
+                    const row1Input = document.querySelector(`input[data-index="1"][data-role="${role}"]`);
+                    const row2Input = document.querySelector(`input[data-index="2"][data-role="${role}"]`);
+                    const row3Input = document.querySelector(`input[data-index="3"][data-role="${role}"]`);
+                    const workingDays = parseFloat(document.getElementById('working_days')?.value) || 26;
+                    
+                    if (row0Input === activeInput || activeIdx === null) {
+                        row1Input.value = (row0Value * workingDays).toFixed(2);
+                        row2Input.value = (parseFloat(row1Input.value) / 2).toFixed(2);
+                        row3Input.value = (row0Value * 1.5 * 4).toFixed(2);
+                    }
+
+                    // 1. Calculate SUB TOTAL A (Row 1 + Row 2 + Row 3 + Row 4)
+                    let subA_calc = getVal(1) + getVal(2) + getVal(3) + getVal(4);
+                    setVal(5, subA_calc);
+                    let subA = getVal(5); 
+
+                    // 2. Calculate Deductions & Sub B
+                    let minWageMonthly = getVal(1); 
+                    setVal(6, minWageMonthly * 0.13); // PF
+                    setVal(7, subA * 0.0325);         // ESIC
+                    setVal(8, minWageMonthly * 0.0833); // Bonus
+                    setVal(9, minWageMonthly * 0.05);   // Leave
+
+                    let subB = getVal(6) + getVal(7) + getVal(8) + getVal(9);
+                    setVal(10, subB);
+
+                    // 3. Sub Total C (Uniform, Acc, Training)
+                    let subC = getVal(11) + getVal(12) + getVal(13);
+                    setVal(14, subC);
+
+                    let grandTotal = getVal(5) + getVal(10) + getVal(14);
+                    setVal(15, grandTotal);
+
+                    const scInput = document.querySelector('input[name="items[service_charge_pct]"]');
+                    const scPct = scInput ? (parseFloat(scInput.value) || 0) : 8;
+                    setVal(16, getVal(5) * (scPct / 100)); // Dynamic Service Charge
+
+                    let grossTotal = getVal(15) + getVal(16);
+                    setVal(17, grossTotal);
+
+                    // 5. Rate Per Day (Formula: Gross Total / 30.42)
+                    setVal(18, getVal(17) / 30.42);
+
+                    // Update main Total Amount field if this is the primary role (e.g. guard or sup if checked)
+                    updateMainTotal();
+                }
+
+                function updateMainTotal() {
+                    let runningSum = 0;
+                    const roles = ['gunman', 'sup', 'guard', 'lady', 'bouncer'];
+                    roles.forEach(role => {
+                        const checkbox = document.querySelector(`.role-checkbox[value="${role}"]`);
+                        if (checkbox && checkbox.checked) {
+                            const gross = parseFloat(document.querySelector(`input[data-index="17"][data-role="${role}"]`).value) || 0;
+                            runningSum += gross;
+                        }
+                    });
+                    const totalEl = document.getElementById('total_amount');
+                    if (totalEl) {
+                        totalEl.value = Math.round(runningSum);
+                    }
+                }
+
+                // Standard Table logic
+                let itemCount = 0;
+                function addItem(desc = '', rate = '', remark = '', roleKey = '') {
+                    itemCount++;
+                    const tbody = document.getElementById('items-body');
+                    const tr = document.createElement('tr');
+                    tr.dataset.role = roleKey;
+                    tr.innerHTML = `
+                            <td class="py-3 px-1 text-sm font-medium text-gray-500 item-sr">${itemCount}</td>
+                            <td class="py-3 px-1"><input type="text" name="items[${itemCount}][description]" value="${desc}" class="w-full text-sm border-gray-300 rounded" required></td>
+                            <td class="py-3 px-1"><input type="text" name="items[${itemCount}][rate]" value="${rate}" class="w-full text-sm border-gray-300 rounded"></td>
+                            <td class="py-3 px-1"><input type="text" name="items[${itemCount}][remark]" value="${remark}" class="w-full text-sm border-gray-300 rounded"></td>
+                            <td class="py-3 px-1 text-right"><button type="button" onclick="this.closest('tr').remove(); syncNCCheckboxes();" class="text-red-400 hover:text-red-600">&times;</button></td>
+                        `;
+                    tbody.appendChild(tr);
+                }
+
+                function toggleNonComplianceRole(checkbox) {
+                    const roleKey = checkbox.dataset.role;
+                    const roleLabels = {
+                        'sup': 'SECURITY SUPERVISOR',
+                        'guard': 'SECURITY GUARD (CIVIL)',
+                        'lady': 'LADY GUARD',
+                        'bouncer': 'BOUNCER',
+                        'gunman': 'SECURITY GUN MAN'
+                    };
+                    const roleRates = {
+                        'guard': ''
+                    };
+                    const roleRemarks = {
+                        'guard': ''
+                    };
+
+                    if (checkbox.checked) {
+                        // Check if already exists
+                        const existing = document.querySelector(`#items-body tr[data-role="${roleKey}"]`);
+                        if (!existing) {
+                            addItem(roleLabels[roleKey] || '', roleRates[roleKey] || '', roleRemarks[roleKey] || '', roleKey);
+                        }
+                    } else {
+                        // Remove if exists
+                        const existing = document.querySelector(`#items-body tr[data-role="${roleKey}"]`);
+                        if (existing) {
+                            existing.remove();
+                        }
+                    }
+                }
+
+                function syncNCCheckboxes() {
+                    const checkboxes = document.querySelectorAll('.nc-role-checkbox');
+                    checkboxes.forEach(cb => {
+                        const roleKey = cb.dataset.role;
+                        const tr = document.querySelector(`#items-body tr[data-role="${roleKey}"]`);
+                        cb.checked = !!tr;
+                    });
+                }
+
+                function recalculateAll() {
+                    const roles = ['gunman', 'sup', 'guard', 'lady', 'bouncer'];
+                    roles.forEach(role => {
+                        const checkbox = document.querySelector(`.role-checkbox[value="${role}"]`);
+                        if (checkbox && checkbox.checked) {
+                            calculateWageRow(role);
+                        }
+                    });
+                }
+
+                window.onload = () => { 
+                    if (document.getElementById('type').value !== 'commercial_a') { 
+                        // Default checkboxes
+                        const defaultRoles = ['sup', 'guard', 'lady'];
+                        defaultRoles.forEach(rk => {
+                            const cb = document.querySelector(`.nc-role-checkbox[data-role="${rk}"]`);
+                            if(cb) {
+                                cb.checked = true;
+                                toggleNonComplianceRole(cb);
+                            }
+                        });
+                    } 
+                };
+            </script>
     @endpush
 </x-app-layout>
