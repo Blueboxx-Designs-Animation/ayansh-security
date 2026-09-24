@@ -505,6 +505,7 @@
                 }
             } else {
                 toggleWageColumns();
+                recalculateAll();
             }
         };
     </script>
